@@ -260,19 +260,20 @@ export async function createNote(note) {
 export async function getAllNotes() {
   const { Query } = window.Appwrite;
 
-  // listDocuments(databaseId, collectionId, queries)
-  const response = await databases.listDocuments(
-    CONFIG.databaseId,
-    CONFIG.collectionId,
-    [
-      Query.orderDesc("$createdAt"), // Sort by newest first
-      Query.limit(100), // Max 100 notes
-    ]
-  );
+  // Appwrite only returns documents the current user may read
+  // (Document Security), so no client-side owner filter is needed.
+  // listUserNoteDocuments pages through results with Query.cursorAfter.
+  const documents = await listUserNoteDocuments([
+    Query.orderDesc("$createdAt"), // Sort by newest first
+  ]);
 
-  return response.documents; // Array of note objects
+  return documents.map(toNote); // Array of note objects
 }
 ```
+
+> **Security:** note isolation depends on the `notes` collection having
+> Document Security enabled and no collection-level read/update/delete grants.
+> See [docs/APPWRITE_SETUP.md](docs/APPWRITE_SETUP.md).
 
 #### 4. Update a Note
 
