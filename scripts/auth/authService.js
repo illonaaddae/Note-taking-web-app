@@ -102,6 +102,8 @@ export async function login(email, password) {
   }
 }
 
+export const OAUTH_STATE_KEY = "oauthState";
+
 /**
  * Log in with Google OAuth
  * Uses OAuth2 Token flow (works on all browsers including iOS)
@@ -120,7 +122,15 @@ export function loginWithGoogle() {
     );
 
     // URLs for OAuth flow - tokens will be passed as URL parameters
-    const successUrl = `${window.location.origin}${basePath}/index.html`;
+    // Random state ties the OAuth callback to this browser tab (login CSRF protection)
+    const stateBytes = new Uint8Array(32);
+    window.crypto.getRandomValues(stateBytes);
+    const oauthState = Array.from(stateBytes, (b) =>
+      b.toString(16).padStart(2, "0")
+    ).join("");
+    sessionStorage.setItem(OAUTH_STATE_KEY, oauthState);
+
+    const successUrl = `${window.location.origin}${basePath}/index.html?oauth_state=${oauthState}`;
     const failureUrl = `${window.location.origin}${basePath}/auth/login.html?error=oauth_failed`;
 
     console.log("OAuth success URL:", successUrl);
