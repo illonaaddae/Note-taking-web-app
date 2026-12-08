@@ -43,8 +43,13 @@ function getOAuthTokens() {
   const secret = urlParams.get("secret");
   const urlState = urlParams.get("oauth_state");
 
-  const storedState = sessionStorage.getItem(OAUTH_STATE_KEY);
-  sessionStorage.removeItem(OAUTH_STATE_KEY);
+  let storedState = null;
+  try {
+    storedState = sessionStorage.getItem(OAUTH_STATE_KEY);
+    sessionStorage.removeItem(OAUTH_STATE_KEY);
+  } catch (error) {
+    // Storage blocked: no stored state, so URL tokens are rejected
+  }
 
   if (userId || secret || urlState) {
     // Strip tokens from the URL before doing anything else
