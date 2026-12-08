@@ -133,13 +133,16 @@ function toNote(doc) {
 }
 
 /**
- * List every note document the current session is allowed to read.
+ * List the current user's own note documents.
  * Access control is enforced by Appwrite document-level permissions
- * (Document Security on the notes collection), not by the client.
+ * (Document Security on the notes collection). Appwrite can still return
+ * notes another user made readable to `any`/`users`, so results are scoped
+ * to documents granting read to this user explicitly.
+ * @param {Object} user - Current Appwrite user
  * @param {Array} queries - Extra Appwrite queries (filters/order)
  * @returns {Promise<Array>} - Array of Appwrite documents
  */
-async function listUserNoteDocuments(queries = []) {
+async function listUserNoteDocuments(user, queries = []) {
   const { Query } = window.Appwrite;
   const documents = [];
   let cursor = null;
@@ -159,7 +162,8 @@ async function listUserNoteDocuments(queries = []) {
     cursor = response.documents[response.documents.length - 1].$id;
   }
 
-  return documents;
+  const ownerRead = `read("user:${user.$id}")`;
+  return documents.filter((doc) => doc.$permissions?.includes(ownerRead));
 }
 
 /**
@@ -176,7 +180,7 @@ export async function getAllNotes() {
       return [];
     }
 
-    const documents = await listUserNoteDocuments([
+    const documents = await listUserNoteDocuments(user, [
       Query.orderDesc("$createdAt"),
     ]);
 
@@ -344,7 +348,7 @@ export async function searchNotes(query) {
       return [];
     }
 
-    const documents = await listUserNoteDocuments([
+    const documents = await listUserNoteDocuments(user, [
       Query.or([
         Query.contains("title", query),
         Query.contains("content", query),

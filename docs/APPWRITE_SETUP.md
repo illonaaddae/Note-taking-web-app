@@ -1,8 +1,10 @@
 # Appwrite Setup: Notes Collection Permissions
 
 Note privacy is enforced **server-side** by Appwrite document permissions.
-The web client does not filter notes by owner; it lists whatever the current
-session is allowed to read. The collection must therefore be configured as
+The web client additionally scopes listed notes to documents that grant read
+to the current user explicitly, so notes another user made readable to
+`any`/`users` never appear in someone else's dashboard; this is display
+scoping, not the access control. The collection must therefore be configured as
 below, or every signed-in user can read (and possibly edit or delete) every
 other user's notes.
 

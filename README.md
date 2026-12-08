@@ -261,9 +261,9 @@ export async function getAllNotes() {
   const { Query } = window.Appwrite;
 
   // Appwrite only returns documents the current user may read
-  // (Document Security), so no client-side owner filter is needed.
-  // listUserNoteDocuments pages through results with Query.cursorAfter.
-  const documents = await listUserNoteDocuments([
+  // (Document Security). listUserNoteDocuments pages through results with
+  // Query.cursorAfter and keeps notes that grant read to this user.
+  const documents = await listUserNoteDocuments(user, [
     Query.orderDesc("$createdAt"), // Sort by newest first
   ]);
 
