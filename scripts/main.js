@@ -27,9 +27,13 @@ document.addEventListener("DOMContentLoaded", () => {
   init();
 });
 
+const OAUTH_STATE_KEY = "oauthState";
+
 /**
- * Check if we're returning from an OAuth callback with tokens
- * Returns { isOAuth: boolean, userId?: string, secret?: string }
+ * Check if we're returning from an OAuth callback with tokens.
+ * Tokens are only accepted when the `oauth_state` in the URL matches the
+ * value stored in sessionStorage by loginWithGoogle() in this tab.
+ * Returns { isOAuth: boolean, userId?: string, secret?: string, stateValid: boolean }
  */
 function getOAuthTokens() {
   const urlParams = new URLSearchParams(window.location.search);
@@ -37,18 +41,24 @@ function getOAuthTokens() {
   // Check for OAuth token parameters (from createOAuth2Token)
   const userId = urlParams.get("userId");
   const secret = urlParams.get("secret");
+  const urlState = urlParams.get("oauth_state");
 
-  if (userId && secret) {
-    return { isOAuth: true, userId, secret };
+  const storedState = sessionStorage.getItem(OAUTH_STATE_KEY);
+  sessionStorage.removeItem(OAUTH_STATE_KEY);
+
+  if (userId || secret || urlState) {
+    // Strip tokens from the URL before doing anything else
+    window.history.replaceState({}, document.title, window.location.pathname);
   }
 
-  // Check if referrer indicates OAuth flow (fallback)
-  const referrer = document.referrer;
-  const isFromOAuth =
-    referrer.includes("appwrite.io") ||
-    referrer.includes("accounts.google.com");
+  if (userId && secret) {
+    const stateValid = Boolean(
+      storedState && urlState && storedState === urlState
+    );
+    return { isOAuth: true, userId, secret, stateValid };
+  }
 
-  return { isOAuth: isFromOAuth, userId: null, secret: null };
+  return { isOAuth: false, userId: null, secret: null, stateValid: false };
 }
 
 /**
@@ -81,22 +91,28 @@ async function init() {
     // Check if this is an OAuth callback with tokens
     const oauthData = getOAuthTokens();
 
-    if (oauthData.isOAuth && oauthData.userId && oauthData.secret) {
-      console.log("🔐 OAuth tokens detected! Creating session...");
-
-      // Create session from tokens (works on ALL browsers!)
-      const success = await handleOAuthTokens(
-        oauthData.userId,
-        oauthData.secret
+    if (oauthData.isOAuth && !oauthData.stateValid) {
+      console.warn(
+        "Ignoring OAuth tokens: state missing or does not match this browser"
       );
+    } else if (oauthData.isOAuth) {
+      const existingUser = await appwrite.getCurrentUser();
 
-      // Clean up the URL (remove tokens for security)
-      window.history.replaceState({}, document.title, window.location.pathname);
+      if (existingUser) {
+        console.warn("Already signed in; not replacing the existing session");
+      } else {
+        console.log("🔐 OAuth tokens detected! Creating session...");
 
-      if (!success) {
-        console.error("❌ Failed to create session from OAuth tokens");
-        window.location.href = "auth/login.html?error=oauth_session_failed";
-        return;
+        const success = await handleOAuthTokens(
+          oauthData.userId,
+          oauthData.secret
+        );
+
+        if (!success) {
+          console.error("❌ Failed to create session from OAuth tokens");
+          window.location.href = "auth/login.html?error=oauth_session_failed";
+          return;
+        }
       }
     }
 
