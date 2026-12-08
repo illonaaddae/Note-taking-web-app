@@ -14,6 +14,7 @@ import {
   getAllNotes,
 } from "./appwrite.js";
 import { getAllTags } from "./noteManager.js";
+import { escapeHtml } from "./utils.js";
 
 /**
  * Initialize settings page
@@ -88,9 +89,9 @@ async function loadAndDisplayTags() {
     const tagsHtml = tags
       .map(
         (tag) => `
-        <li class="tag-item" data-tag="${tag}">
+        <li class="tag-item" data-tag="${escapeHtml(tag)}">
           <img src="assets/images/icon-tag.svg" alt="" />
-          <span>${tag}</span>
+          <span>${escapeHtml(tag)}</span>
         </li>
       `
       )
@@ -331,7 +332,7 @@ function showToast(message, type = "success") {
   toast.innerHTML = `
     <img class="toast-icon" src="${iconSrc}" alt="${type}" />
     <div class="toast-content">
-      <span class="toast-message">${message}</span>
+      <span class="toast-message">${escapeHtml(message)}</span>
     </div>
     <button class="toast-close" aria-label="Close">
       <img src="./assets/images/icon-cross.svg" alt="Close" />

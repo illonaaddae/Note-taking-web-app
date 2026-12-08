@@ -4,6 +4,7 @@
  */
 
 import { formatDate } from "./noteManager.js";
+import { escapeHtml, sanitizeHtml, cssEscape } from "./utils.js";
 
 // Track current note being edited
 let currentNoteId = null;
@@ -38,7 +39,7 @@ export function clearCurrentNoteId() {
  */
 function renderNoteCard(note) {
   const tagsHtml = note.tags
-    .map((tag) => `<span class="tag-badge">${tag}</span>`)
+    .map((tag) => `<span class="tag-badge">${escapeHtml(tag)}</span>`)
     .join("");
 
   // Show "Untitled" with different styling if no title (or whitespace-only)
@@ -49,8 +50,8 @@ function renderNoteCard(note) {
     : "note-card-title note-card-title--empty";
 
   return `
-    <div class="note-card" data-note-id="${note.id}">
-      <h3 class="${titleClass}">${displayTitle}</h3>
+    <div class="note-card" data-note-id="${escapeHtml(note.id)}">
+      <h3 class="${titleClass}">${escapeHtml(displayTitle)}</h3>
       <div class="note-card-tags">${tagsHtml}</div>
       <span class="note-card-date">${formatDate(note.updatedAt)}</span>
     </div>
@@ -126,7 +127,7 @@ export function showNoteDetail(note) {
     if (!/[<>]/.test(content)) {
       content = content.replace(/\n/g, "<br>");
     }
-    contentEl.innerHTML = content;
+    contentEl.innerHTML = sanitizeHtml(content);
   }
 
   // Update hidden tags input
@@ -138,9 +139,9 @@ export function showNoteDetail(note) {
       tagsSelected.innerHTML = note.tags
         .map(
           (tag) => `
-          <span class="tag-chip" data-tag="${tag}">
-            ${tag}
-            <button type="button" class="tag-remove" data-tag="${tag}">&times;</button>
+          <span class="tag-chip" data-tag="${escapeHtml(tag)}">
+            ${escapeHtml(tag)}
+            <button type="button" class="tag-remove" data-tag="${escapeHtml(tag)}">&times;</button>
           </span>
         `
         )
@@ -219,7 +220,9 @@ export function setActiveNote(noteId) {
   });
 
   // Add active class to selected card
-  const activeCard = document.querySelector(`[data-note-id="${noteId}"]`);
+  const activeCard = document.querySelector(
+    `[data-note-id="${cssEscape(noteId)}"]`
+  );
   activeCard?.classList.add("active");
 }
 
@@ -234,9 +237,9 @@ export function updateTagList(tags) {
   const tagsHtml = tags
     .map(
       (tag) => `
-      <li class="tag-item" data-tag="${tag}">
+      <li class="tag-item" data-tag="${escapeHtml(tag)}">
         <img src="assets/images/icon-tag.svg" alt="" />
-        <span>${tag}</span>
+        <span>${escapeHtml(tag)}</span>
       </li>
     `
     )
@@ -254,7 +257,7 @@ export function setActiveTag(tag) {
     item.classList.remove("active");
   });
 
-  const activeTag = document.querySelector(`[data-tag="${tag}"]`);
+  const activeTag = document.querySelector(`[data-tag="${cssEscape(tag)}"]`);
   activeTag?.classList.add("active");
 }
 
@@ -287,12 +290,12 @@ export function showToast(message, type = "success", options = {}) {
 
   // Build toast HTML structure
   toast.innerHTML = `
-    <img class="toast-icon" src="${iconSrc}" alt="${type}" />
+    <img class="toast-icon" src="${iconSrc}" alt="${escapeHtml(type)}" />
     <div class="toast-content">
-      <span class="toast-message">${message}</span>
+      <span class="toast-message">${escapeHtml(message)}</span>
       ${
         options.actionText
-          ? `<a class="toast-action" href="#">${options.actionText}</a>`
+          ? `<a class="toast-action" href="#">${escapeHtml(options.actionText)}</a>`
           : ""
       }
     </div>
