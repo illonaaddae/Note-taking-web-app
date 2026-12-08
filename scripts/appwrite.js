@@ -113,6 +113,59 @@ export async function updatePassword(newPassword, oldPassword) {
 // NOTES CRUD OPERATIONS
 // ============================================
 
+const PAGE_SIZE = 100;
+
+/**
+ * Transform an Appwrite document to our note format
+ * @param {Object} doc - Appwrite document
+ * @returns {Object} - Note object
+ */
+function toNote(doc) {
+  return {
+    id: doc.$id,
+    title: doc.title,
+    content: doc.content || "",
+    tags: doc.tags || [],
+    archived: doc.archived || false,
+    createdAt: doc.$createdAt,
+    updatedAt: doc.$updatedAt,
+  };
+}
+
+/**
+ * List the current user's own note documents.
+ * Access control is enforced by Appwrite document-level permissions
+ * (Document Security on the notes collection). Appwrite can still return
+ * notes another user made readable to `any`/`users`, so results are scoped
+ * to documents granting read to this user explicitly.
+ * @param {Object} user - Current Appwrite user
+ * @param {Array} queries - Extra Appwrite queries (filters/order)
+ * @returns {Promise<Array>} - Array of Appwrite documents
+ */
+async function listUserNoteDocuments(user, queries = []) {
+  const { Query } = window.Appwrite;
+  const documents = [];
+  let cursor = null;
+
+  while (true) {
+    const pageQueries = [...queries, Query.limit(PAGE_SIZE)];
+    if (cursor) pageQueries.push(Query.cursorAfter(cursor));
+
+    const response = await databases.listDocuments(
+      CONFIG.databaseId,
+      CONFIG.collectionId,
+      pageQueries
+    );
+
+    documents.push(...response.documents);
+    if (response.documents.length < PAGE_SIZE) break;
+    cursor = response.documents[response.documents.length - 1].$id;
+  }
+
+  const ownerRead = `read("user:${user.$id}")`;
+  return documents.filter((doc) => doc.$permissions?.includes(ownerRead));
+}
+
 /**
  * Get all notes from Appwrite database for the current user
  * @returns {Promise<Array>} - Array of note objects belonging to current user
@@ -121,40 +174,17 @@ export async function getAllNotes() {
   try {
     const { Query } = window.Appwrite;
 
-    // Get current user
     const user = await getCurrentUser();
     if (!user) {
       console.error("No user logged in, cannot fetch notes");
       return [];
     }
 
-    // Fetch all notes from database
-    const response = await databases.listDocuments(
-      CONFIG.databaseId,
-      CONFIG.collectionId,
-      [Query.orderDesc("$createdAt"), Query.limit(100)]
-    );
+    const documents = await listUserNoteDocuments(user, [
+      Query.orderDesc("$createdAt"),
+    ]);
 
-    // Filter notes to only show those belonging to current user
-    // Check the $permissions array for user-specific read permission
-    const userPermission = `read("user:${user.$id}")`;
-    const userNotes = response.documents.filter((doc) => {
-      // Check if user has explicit read permission on this document
-      return doc.$permissions && doc.$permissions.includes(userPermission);
-    });
-
-    console.log(`📝 Found ${userNotes.length} notes for user ${user.email}`);
-
-    // Transform Appwrite documents to our note format
-    return userNotes.map((doc) => ({
-      id: doc.$id,
-      title: doc.title,
-      content: doc.content || "",
-      tags: doc.tags || [],
-      archived: doc.archived || false,
-      createdAt: doc.$createdAt,
-      updatedAt: doc.$updatedAt,
-    }));
+    return documents.map(toNote);
   } catch (error) {
     console.error("Error fetching notes:", error);
     return [];
@@ -312,26 +342,21 @@ export async function searchNotes(query) {
   try {
     const { Query } = window.Appwrite;
 
-    const response = await databases.listDocuments(
-      CONFIG.databaseId,
-      CONFIG.collectionId,
-      [
-        Query.or([
-          Query.contains("title", query),
-          Query.contains("content", query),
-        ]),
-      ]
-    );
+    const user = await getCurrentUser();
+    if (!user) {
+      console.error("No user logged in, cannot search notes");
+      return [];
+    }
 
-    return response.documents.map((doc) => ({
-      id: doc.$id,
-      title: doc.title,
-      content: doc.content || "",
-      tags: doc.tags || [],
-      archived: doc.archived || false,
-      createdAt: doc.$createdAt,
-      updatedAt: doc.$updatedAt,
-    }));
+    const documents = await listUserNoteDocuments(user, [
+      Query.or([
+        Query.contains("title", query),
+        Query.contains("content", query),
+      ]),
+      Query.orderDesc("$createdAt"),
+    ]);
+
+    return documents.map(toNote);
   } catch (error) {
     console.error("Error searching notes:", error);
     // Fallback: return all notes and filter client-side
