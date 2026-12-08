@@ -1,5 +1,6 @@
 // shared.js - Read-only shared note view
 import { CONFIG } from "./appwrite.js";
+import { escapeHtml, sanitizeHtml } from "./utils.js";
 
 const container = document.getElementById("shared-note-container");
 
@@ -14,7 +15,7 @@ if (!noteId) {
 }
 
 function showError(msg) {
-  container.innerHTML = `<div class="shared-note-error">${msg}</div>`;
+  container.innerHTML = `<div class="shared-note-error">${escapeHtml(msg)}</div>`;
 }
 
 async function loadNote(id) {
@@ -39,30 +40,18 @@ async function loadNote(id) {
 
 function renderNote(doc) {
   const tags = (doc.tags || [])
-    .map((tag) => `<span class="shared-note-tag">${tag}</span>`)
+    .map((tag) => `<span class="shared-note-tag">${escapeHtml(tag)}</span>`)
     .join("");
   container.innerHTML = `
     <div class="shared-note-title">${escapeHtml(doc.title) || "Untitled"}</div>
     <div class="shared-note-tags">${tags}</div>
     <div class="shared-note-content">${
-      doc.content ? doc.content : "<em>No content</em>"
+      doc.content ? sanitizeHtml(doc.content) : "<em>No content</em>"
     }</div>
     <div class="shared-note-date">Last updated: ${formatDate(
       doc.$updatedAt
     )}</div>
   `;
-}
-
-function escapeHtml(str) {
-  return String(str || "").replace(/[&<>"']/g, function (m) {
-    return {
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;",
-    }[m];
-  });
 }
 
 function formatDate(iso) {

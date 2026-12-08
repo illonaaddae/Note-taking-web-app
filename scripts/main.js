@@ -13,6 +13,7 @@ import {
   clearDraft,
 } from "./storage.js";
 import { initTheme } from "./theme.js";
+import { escapeHtml } from "./utils.js";
 
 // Store notes in memory for quick access
 let notesCache = [];
@@ -505,9 +506,9 @@ function setSelectedTags(tags) {
       tagsSelected.innerHTML = tags
         .map(
           (tag) => `
-          <span class="tag-chip" data-tag="${tag}">
-            ${tag}
-            <button type="button" class="tag-remove" data-tag="${tag}">&times;</button>
+          <span class="tag-chip" data-tag="${escapeHtml(tag)}">
+            ${escapeHtml(tag)}
+            <button type="button" class="tag-remove" data-tag="${escapeHtml(tag)}">&times;</button>
           </span>
         `
         )
@@ -923,7 +924,7 @@ function handleMobileSearch(e) {
  */
 function renderMobileNoteCard(note) {
   const tagsHtml = note.tags
-    .map((tag) => `<span class="tag-badge">${tag}</span>`)
+    .map((tag) => `<span class="tag-badge">${escapeHtml(tag)}</span>`)
     .join("");
 
   const formattedDate = noteManager.formatDate(
@@ -931,8 +932,8 @@ function renderMobileNoteCard(note) {
   );
 
   return `
-    <div class="note-card" data-note-id="${note.id}">
-      <h3 class="note-card-title">${note.title || "Untitled"}</h3>
+    <div class="note-card" data-note-id="${escapeHtml(note.id)}">
+      <h3 class="note-card-title">${escapeHtml(note.title || "Untitled")}</h3>
       <div class="note-card-tags">${tagsHtml}</div>
       <span class="note-card-date">${formattedDate}</span>
     </div>
@@ -960,9 +961,9 @@ function renderMobileTagsList() {
   mobileTagsList.innerHTML = tags
     .map(
       (tag) => `
-      <div class="mobile-tag-item" data-tag="${tag}">
+      <div class="mobile-tag-item" data-tag="${escapeHtml(tag)}">
         <img src="./assets/images/icon-tag.svg" alt="" />
-        <span>${tag}</span>
+        <span>${escapeHtml(tag)}</span>
       </div>
     `
     )
